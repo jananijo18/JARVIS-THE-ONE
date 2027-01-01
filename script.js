@@ -9,7 +9,34 @@ function speak(message) {
 
     window.speechSynthesis.speak(speech);
 }
+async function askJarvis(message) {
+  status.textContent = "JARVIS is thinking...";
 
+  try {
+    const response = await fetch(
+      "https://jarvis-brain.jananigomathi83.workers.dev",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ message })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Request failed");
+    }
+
+    speak(data.answer);
+
+  } catch (error) {
+    speak("Sorry, I couldn't connect to my AI brain.");
+    console.error(error);
+  }
+}
 button.addEventListener("click", function () {
     status.textContent = "Listening...";
 
@@ -41,8 +68,8 @@ button.addEventListener("click", function () {
             speak("You're welcome. Always happy to help.");
         }
         else {
-            speak("Sorry, I don't understand that command yet.");
-        }
+    askJarvis(command);
+}
 
         status.textContent = "System Standby";
     };
