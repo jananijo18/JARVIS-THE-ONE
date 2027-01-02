@@ -10,22 +10,16 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-
-    <h1>J.A.R.V.I.S</h1>
-    <p>JUST A RATHER VERY INTELLIGENT SYSTEM</p>
-
-    <h2>System Standby</h2>
-    <p>Your personal AI assistant is ready.</p>
-
-    <button>START TALKING</button>
-
-    <div id="jarvis-output">System Standby. Ready for your command.</div>
-
-    <style>
-        @media (max-width: 500px) {
-            h1 { font-size: 34px; letter-spacing: 4px; }
-        }
-    </style>
+    <header>
+        <h1>J.A.R.V.I.S</h1>
+        <button id="new">New chat</button>
+    </header>
+    <main id="chat"></main>
+    <form id="form">
+        <button type="button" id="mic" aria-label="Speak">🎤</button>
+        <input id="input" placeholder="Ask JARVIS..." autocomplete="off">
+        <button type="submit">Send</button>
+    </form>
     <script src="script.js"></script>
 </body>
 </html>
