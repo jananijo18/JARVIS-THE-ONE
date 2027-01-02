@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#020812">
+    <meta name="theme-color" content="#000000">
     <title>J.A.R.V.I.S</title>
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icon-192.png">
@@ -11,19 +11,34 @@
 </head>
 <body>
     <header>
+        <button class="round" id="menuBtn" aria-label="Old chats">☰</button>
         <h1>J.A.R.V.I.S</h1>
         <div>
-            <button id="lang">Voice: English</button>
-            <button id="new">New chat</button>
+            <button class="round" id="new" aria-label="New chat">✎</button>
+            <button class="round" id="moreBtn" aria-label="More">⋮</button>
         </div>
     </header>
+
+    <nav id="menu" class="panel left" hidden></nav>
+    <div id="more" class="panel right" hidden>
+        <button id="lang"></button>
+        <button id="clear">Clear all chats</button>
+        <button id="forget">Forget passcode</button>
+    </div>
+
     <main id="chat"></main>
+    <div id="hello">Hello, Janani</div>
+
     <form id="form">
-        <button type="button" id="photo" aria-label="Add photo">📷</button>
-        <input type="file" id="file" accept="image/*" hidden>
-        <button type="button" id="mic" aria-label="Speak">🎤</button>
-        <input id="input" placeholder="Ask JARVIS..." autocomplete="off">
-        <button type="submit">Send</button>
+        <div class="bar">
+            <button type="button" id="photo" aria-label="Add photo">＋</button>
+            <input type="file" id="file" accept="image/*" hidden>
+            <input id="input" placeholder="Ask away..." autocomplete="off">
+            <button type="button" id="mic" aria-label="Speak">
+                <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+            </button>
+        </div>
+        <button type="submit" class="round" id="send" aria-label="Send">↑</button>
     </form>
     <script src="script.js"></script>
 </body>
