@@ -2,111 +2,126 @@ const button = document.querySelector("button");
 const status = document.querySelector("h2");
 const outputBox = document.getElementById("jarvis-output");
 
+const WORKER_URL = "https://jarvis-brain.jananigomathi83.workers.dev";
+
 let typingTimer = null;
+const chatHistory = []; // memory lasts until the page is refreshed
+
+function remember(userText, jarvisText) {
+    chatHistory.push(
+        { role: "user", text: userText },
+        { role: "model", text: jarvisText }
+    );
+    // keep only the last 10 messages
+    while (chatHistory.length > 10) chatHistory.shift();
+}
 
 function speak(message) {
     // 1. Display text with typewriter effect
-    if (outputBox) {
-        clearInterval(typingTimer);
-        outputBox.textContent = "";
-        let i = 0;
-        typingTimer = setInterval(() => {
-            if (i < message.length) {
-                outputBox.textContent += message.charAt(i);
-                outputBox.scrollTop = outputBox.scrollHeight;
-                i++;
-            } else {
-                clearInterval(typingTimer);
-            }
-        }, 30);
-    }
+    clearInterval(typingTimer);
+    outputBox.textContent = "";
+    let i = 0;
+    typingTimer = setInterval(() => {
+        if (i < message.length) {
+            outputBox.textContent += message.charAt(i);
+            outputBox.scrollTop = outputBox.scrollHeight;
+            i++;
+        } else {
+            clearInterval(typingTimer);
+        }
+    }, 30);
 
-    // 2. Speak aloud with your en-IN settings
+    // 2. Speak aloud
     window.speechSynthesis.cancel();
     const speech = new SpeechSynthesisUtterance(message);
     speech.lang = "en-IN";
     speech.rate = 0.95;
     speech.pitch = 1;
 
-    speech.onend = () => {
-        status.textContent = "System Standby";
-    };
+    speech.onstart = () => { status.textContent = "Speaking..."; };
+    speech.onend = () => { status.textContent = "System Standby"; };
 
     window.speechSynthesis.speak(speech);
 }
 
 async function askJarvis(message) {
     status.textContent = "JARVIS is thinking...";
-    if (outputBox) {
-        outputBox.textContent = `You: "${message}"\nThinking...`;
-    }
+    clearInterval(typingTimer);
+    outputBox.textContent = `You: "${message}"\nThinking...`;
 
     try {
-        const response = await fetch(
-            "https://jarvis-brain.jananigomathi83.workers.dev",
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({ message })
-            }
-        );
+        const response = await fetch(WORKER_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message, history: chatHistory })
+        });
 
         const data = await response.json();
 
         if (!response.ok) {
-            throw new Error(data.error || "Request failed");
+            throw new Error(data.details || data.error || "Request failed");
         }
 
-        speak(data.answer || "I received an empty response.");
+        remember(message, data.answer);
+        speak(data.answer);
 
     } catch (error) {
-        status.textContent = "System Standby";
-        speak("Sorry, I couldn't connect to my AI brain.");
         console.error(error);
+        speak("Sorry, I couldn't connect to my AI brain.");
     }
 }
 
+function reply(command, answer) {
+    remember(command, answer);
+    speak(answer);
+}
+
 button.addEventListener("click", function () {
+    const SpeechRecognition =
+        window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+        speak("Voice input is not supported here. Please open me in Chrome.");
+        return;
+    }
+
+    window.speechSynthesis.cancel();
     status.textContent = "Listening...";
+    button.disabled = true;
 
-    const recognition = new (
-        window.SpeechRecognition ||
-        window.webkitSpeechRecognition
-    )();
-
+    const recognition = new SpeechRecognition();
     recognition.lang = "en-IN";
 
-    recognition.onresult = async function (event) {
-        const command = event.results[0][0].transcript.toLowerCase();
-
+    recognition.onresult = function (event) {
+        const command = event.results[0][0].transcript.toLowerCase().trim();
         status.textContent = "Processing...";
 
-        if (command.includes("hello")) {
-            speak("Hello! How can I help you?");
-        }
-        else if (command.includes("your name")) {
-            speak("I am Jarvis, your personal assistant.");
-        }
-        else if (command.includes("time")) {
-            speak("The current time is " + new Date().toLocaleTimeString());
-        }
-        else if (command.includes("date")) {
-            speak("Today's date is " + new Date().toDateString());
-        }
-        else if (command.includes("thank you")) {
-            speak("You're welcome. Always happy to help.");
-        }
-        else {
-            await askJarvis(command);
+        if (/^(hello|hi)( jarvis)?$/.test(command)) {
+            reply(command, "Hello! How can I help you?");
+        } else if (/\bwhat('s| is) your name\b/.test(command)) {
+            reply(command, "I am Jarvis, your personal assistant.");
+        } else if (/\b(what time is it|what('s| is) the time)\b/.test(command)) {
+            reply(command, "The current time is " + new Date().toLocaleTimeString("en-IN"));
+        } else if (/\b(what('s| is) the date|today's date)\b/.test(command)) {
+            reply(command, "Today's date is " + new Date().toDateString());
+        } else if (/\bthank you\b/.test(command)) {
+            reply(command, "You're welcome. Always happy to help.");
+        } else {
+            askJarvis(command);
         }
     };
 
     recognition.onerror = function () {
-        status.textContent = "System Standby";
         speak("Sorry, I could not hear you. Please try again.");
+    };
+
+    recognition.onend = function () {
+        button.disabled = false;
+        if (status.textContent === "Listening...") {
+            status.textContent = "System Standby";
+        }
     };
 
     recognition.start();
 });
+    
