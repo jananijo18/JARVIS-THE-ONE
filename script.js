@@ -56,6 +56,17 @@ async function send(text, spoken) {
     const photo = image;
     if (photo && !text) text = "Explain this photo";
     if (busy || !text) return;
+
+    let passcode = "";
+    try { passcode = localStorage.getItem("jarvis-passcode") || ""; } catch (e) {}
+    if (!passcode) {
+        passcode = (prompt("Enter your JARVIS passcode") || "").trim();
+        if (!passcode) {
+            input.value = text;
+            return;
+        }
+        try { localStorage.setItem("jarvis-passcode", passcode); } catch (e) {}
+    }
     image = null;
     input.placeholder = "Ask JARVIS...";
     busy = true;
@@ -68,9 +79,12 @@ async function send(text, spoken) {
         const response = await fetch(WORKER_URL, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ message: text, history, image: photo })
+            body: JSON.stringify({ message: text, history, image: photo, passcode })
         });
         const data = await response.json();
+        if (response.status === 401) {
+            try { localStorage.removeItem("jarvis-passcode"); } catch (e) {}
+        }
         if (!response.ok) throw new Error(data.details || data.error);
 
         reply.textContent = data.answer;
