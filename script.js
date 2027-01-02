@@ -5,6 +5,18 @@ const sendButton = form.querySelector("[type=submit]");
 
 let messages = [];
 let busy = false;
+let voiceLang = "en-IN";
+try { voiceLang = localStorage.getItem("jarvis-lang") || "en-IN"; } catch (e) {}
+
+function showLang() {
+    $("lang").textContent = voiceLang === "ta-IN" ? "Voice: தமிழ்" : "Voice: English";
+}
+showLang();
+$("lang").addEventListener("click", () => {
+    voiceLang = voiceLang === "ta-IN" ? "en-IN" : "ta-IN";
+    try { localStorage.setItem("jarvis-lang", voiceLang); } catch (e) {}
+    showLang();
+});
 let image = null; // photo waiting to be sent
 try {
     messages = JSON.parse(localStorage.getItem("jarvis-chat")) || [];
@@ -25,10 +37,39 @@ function bubble(role, text) {
     return div;
 }
 
+// show where a web answer came from
+function showSearch(reply, data) {
+    (data.sources || []).forEach(source => {
+        const link = document.createElement("a");
+        link.href = source.url;
+        link.textContent = "🔗 " + source.title;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.style.cssText = "display:block;color:#00d9ff";
+        reply.appendChild(link);
+    });
+    if (data.suggestions) { // Google asks apps to show these
+        const frame = document.createElement("iframe");
+        frame.sandbox = "allow-popups allow-popups-to-escape-sandbox";
+        frame.srcdoc = '<base target="_blank">' + data.suggestions;
+        frame.style.cssText = "display:block;width:100%;min-width:250px;height:70px;border:0";
+        reply.appendChild(frame);
+    }
+    if (data.searchFailed) {
+        const note = document.createElement("small");
+        note.style.display = "block";
+        note.textContent = "Web search was unavailable, so this may be out of date.";
+        reply.appendChild(note);
+    }
+}
+
 function speak(text) {
     speechSynthesis.cancel();
     const speech = new SpeechSynthesisUtterance(text);
     speech.lang = /[\u0B80-\u0BFF]/.test(text) ? "ta-IN" : "en-IN";
+    const voice = speechSynthesis.getVoices()
+        .find(v => v.lang.replace("_", "-") === speech.lang);
+    if (voice) speech.voice = voice;
     speechSynthesis.speak(speech);
 }
 
@@ -88,6 +129,7 @@ async function send(text, spoken) {
         if (!response.ok) throw new Error(data.details || data.error);
 
         reply.textContent = data.answer;
+        showSearch(reply, data);
         messages.push({ role: "user", text }, { role: "model", text: data.answer });
         save();
         if (spoken) speak(data.answer);
@@ -118,7 +160,7 @@ mic.addEventListener("click", () => {
     }
     speechSynthesis.cancel();
     const recognition = new Recognition();
-    recognition.lang = "en-IN";
+    recognition.lang = voiceLang;
     recognition.onresult = e => send(e.results[0][0].transcript, true);
     recognition.onerror = () => bubble("model", "I could not hear you. Please try again.");
     recognition.onend = () => mic.classList.remove("listening");
