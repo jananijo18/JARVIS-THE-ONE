@@ -5,6 +5,7 @@ const sendButton = form.querySelector("[type=submit]");
 
 let messages = [];
 let busy = false;
+let image = null; // photo waiting to be sent
 try {
     messages = JSON.parse(localStorage.getItem("jarvis-chat")) || [];
 } catch (e) {}
@@ -31,11 +32,35 @@ function speak(text) {
     speechSynthesis.speak(speech);
 }
 
+// shrink the photo so it uploads quickly
+$("photo").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", async () => {
+    const file = $("file").files[0];
+    $("file").value = "";
+    if (!file) return;
+    try {
+        const picture = await createImageBitmap(file);
+        const scale = Math.min(1, 1600 / Math.max(picture.width, picture.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = picture.width * scale;
+        canvas.height = picture.height * scale;
+        canvas.getContext("2d").drawImage(picture, 0, 0, canvas.width, canvas.height);
+        image = { mimeType: "image/jpeg", data: canvas.toDataURL("image/jpeg", 0.8).split(",")[1] };
+        input.placeholder = "Photo added. Ask about it...";
+    } catch (e) {
+        bubble("model", "I couldn't open that photo. Try a JPG or PNG.");
+    }
+});
+
 async function send(text, spoken) {
+    const photo = image;
+    if (photo && !text) text = "Explain this photo";
     if (busy || !text) return;
+    image = null;
+    input.placeholder = "Ask JARVIS...";
     busy = true;
-    sendButton.disabled = mic.disabled = $("new").disabled = true;
-    bubble("user", text);
+    sendButton.disabled = mic.disabled = $("photo").disabled = $("new").disabled = true;
+    bubble("user", (photo ? "📷 " : "") + text);
     const reply = bubble("model", "Thinking...");
     const history = messages.slice(-10);
 
@@ -43,7 +68,7 @@ async function send(text, spoken) {
         const response = await fetch(WORKER_URL, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ message: text, history })
+            body: JSON.stringify({ message: text, history, image: photo })
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.details || data.error);
@@ -55,10 +80,11 @@ async function send(text, spoken) {
     } catch (error) {
         reply.textContent = "Sorry, something went wrong: " + error.message;
         input.value = text; // so you can press Send again
+        image = photo;
     }
 
     busy = false;
-    sendButton.disabled = mic.disabled = $("new").disabled = false;
+    sendButton.disabled = mic.disabled = $("photo").disabled = $("new").disabled = false;
     chat.scrollTop = chat.scrollHeight;
 }
 
@@ -89,6 +115,8 @@ mic.addEventListener("click", () => {
 $("new").addEventListener("click", () => {
     speechSynthesis.cancel();
     messages = [];
+    image = null;
+    input.placeholder = "Ask JARVIS...";
     save();
     chat.textContent = "";
     bubble("model", "Hello! How can I help you?");
